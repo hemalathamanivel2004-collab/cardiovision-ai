@@ -1,0 +1,9 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu; sys_platform == "linux"
+torch==2.15.0; sys_platform != "linux"
+streamlit==1.68.0
+numpy==2.5.5
+SimpleITK==2.5.8
+pillow==13.0.0
+SQLAlchemy==2.1.10
+psycopg2-binary==2.9.13
