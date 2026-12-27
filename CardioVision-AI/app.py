@@ -328,6 +328,73 @@ def load_viewer_arrays(analysis_id, output_filename):
     return ct_array, seg_array
 
 
+def show_viewer(analysis_id, output_filename):
+    try:
+
+        ct_array, seg_array = load_viewer_arrays(
+            analysis_id,
+            output_filename,
+        )
+
+        plane = st.selectbox(
+            "Viewing Plane",
+            ["Axial", "Coronal", "Sagittal"],
+            key=f"plane_{analysis_id}",
+        )
+
+        if plane == "Axial":
+            maximum = ct_array.shape[0] - 1
+        elif plane == "Coronal":
+            maximum = ct_array.shape[1] - 1
+        else:
+            maximum = ct_array.shape[2] - 1
+
+        slice_index = st.slider(
+            "Slice Index",
+            min_value=0,
+            max_value=maximum,
+            value=maximum // 2,
+            key=f"slice_{analysis_id}_{plane}",
+        )
+
+        if plane == "Axial":
+            ct_slice = ct_array[slice_index, :, :]
+            mask_slice = seg_array[slice_index, :, :]
+
+        elif plane == "Coronal":
+            ct_slice = ct_array[:, slice_index, :]
+            mask_slice = seg_array[:, slice_index, :]
+
+        else:
+            ct_slice = ct_array[:, :, slice_index]
+            mask_slice = seg_array[:, :, slice_index]
+
+        preview = create_slice_image(
+            ct_slice,
+            mask_slice,
+        )
+
+        st.image(
+            preview,
+            caption=f"{plane} view — Slice {slice_index}",
+            width="stretch",
+        )
+
+        st.write(
+            "Foreground voxels:",
+            int(np.count_nonzero(seg_array)),
+        )
+
+    except Exception as error:
+        st.warning(
+            f"Viewer unavailable: {error}"
+        )
+
+
+def toggle_viewer():
+    st.session_state.show_viewer = not st.session_state.get("show_viewer")
+
+
 # --------------------------------------------------
 # SIDEBAR NAVIGATION
 # --------------------------------------------------
@@ -716,6 +783,9 @@ elif page == "AI Analysis":
 
     if run_analysis:
 
+        st.session_state.pop("last_result", None)
+        st.session_state.show_viewer = False
+
         if uploaded_file is None:
             st.error("Please upload a DICOM ZIP file.")
 
@@ -858,17 +928,9 @@ elif page == "AI Analysis":
                         f"Analysis ID: {analysis_id}"
                     )
 
-                    with open(output_path, "rb") as file:
-                        st.download_button(
-                            "Download Segmentation",
-                            data=file.read(),
-                            file_name=output_name,
-                            mime="application/gzip",
-                        )
-
-                    st.info(
-                        "The analysis record has been saved. "
-                        "You can view it in Analysis History."
+                    st.session_state.last_result = (
+                        analysis_id,
+                        output_name,
                     )
 
             except Exception as error:
@@ -892,6 +954,35 @@ elif page == "AI Analysis":
                         pass
 
                 st.error(f"Analysis failed: {error}")
+
+    if "last_result" in st.session_state:
+
+        analysis_id, output_name = st.session_state.last_result
+        output_path = RESULTS_DIR / output_name
+
+        if output_path.is_file():
+
+            view_column, download_column = st.columns(2)
+
+            view_column.button(
+                "Hide Segmentation"
+                if st.session_state.get("show_viewer")
+                else "View Segmentation",
+                on_click=toggle_viewer,
+                width="stretch",
+            )
+
+            download_column.download_button(
+                "Download Segmentation",
+                data=output_path.read_bytes(),
+                file_name=output_name,
+                mime="application/gzip",
+                width="stretch",
+            )
+
+            if st.session_state.get("show_viewer"):
+                st.subheader(f"Segmentation Viewer — Analysis #{analysis_id}")
+                show_viewer(analysis_id, output_name)
 
 
 # ==================================================
@@ -952,66 +1043,7 @@ elif page == "Analysis History":
 
                         st.subheader("Segmentation Viewer")
 
-                        try:
-
-                            ct_array, seg_array = load_viewer_arrays(
-                                item["id"],
-                                item["output_filename"],
-                            )
-
-                            plane = st.selectbox(
-                                "Viewing Plane",
-                                ["Axial", "Coronal", "Sagittal"],
-                                key=f"plane_{item['id']}",
-                            )
-
-                            if plane == "Axial":
-                                maximum = ct_array.shape[0] - 1
-                            elif plane == "Coronal":
-                                maximum = ct_array.shape[1] - 1
-                            else:
-                                maximum = ct_array.shape[2] - 1
-
-                            slice_index = st.slider(
-                                "Slice Index",
-                                min_value=0,
-                                max_value=maximum,
-                                value=maximum // 2,
-                                key=f"slice_{item['id']}_{plane}",
-                            )
-
-                            if plane == "Axial":
-                                ct_slice = ct_array[slice_index, :, :]
-                                mask_slice = seg_array[slice_index, :, :]
-
-                            elif plane == "Coronal":
-                                ct_slice = ct_array[:, slice_index, :]
-                                mask_slice = seg_array[:, slice_index, :]
-
-                            else:
-                                ct_slice = ct_array[:, :, slice_index]
-                                mask_slice = seg_array[:, :, slice_index]
-
-                            preview = create_slice_image(
-                                ct_slice,
-                                mask_slice,
-                            )
-
-                            st.image(
-                                preview,
-                                caption=f"{plane} view — Slice {slice_index}",
-                                width="stretch",
-                            )
-
-                            st.write(
-                                "Foreground voxels:",
-                                int(np.count_nonzero(seg_array)),
-                            )
-
-                        except Exception as error:
-                            st.warning(
-                                f"Viewer unavailable: {error}"
-                            )
+                        show_viewer(item["id"], item["output_filename"])
 
                     else:
                         st.warning(
