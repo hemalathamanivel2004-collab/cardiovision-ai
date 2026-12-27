@@ -8,6 +8,7 @@ from pathlib import Path
 from datetime import datetime
 
 import streamlit as st
+import plotly.graph_objects as go
 import numpy as np
 import SimpleITK as sitk
 from PIL import Image
@@ -328,6 +329,39 @@ def load_viewer_arrays(analysis_id, output_filename):
     return ct_array, seg_array
 
 
+def show_3d(mask, spacing):
+    points = np.argwhere(mask > 0)
+
+    if len(points) == 0:
+        st.info("No predicted region to show in 3D.")
+        return
+
+    step = max(1, len(points) // 20000)
+    points = points[::step]
+    x_size, y_size, z_size = spacing
+
+    figure = go.Figure(
+        go.Scatter3d(
+            x=points[:, 2] * x_size,
+            y=points[:, 1] * y_size,
+            z=points[:, 0] * z_size,
+            mode="markers",
+            marker={"size": 2, "color": "red"},
+            hoverinfo="skip",
+        )
+    )
+    figure.update_layout(
+        height=550,
+        margin={"l": 0, "r": 0, "t": 0, "b": 0},
+        scene={"aspectmode": "data"},
+    )
+    st.plotly_chart(figure)
+    st.caption(
+        "Drag to rotate, scroll to zoom. Red shows the region predicted "
+        "by the model. It does not indicate a blockage."
+    )
+
+
 def show_viewer(analysis_id, output_filename):
     try:
 
@@ -374,6 +408,13 @@ def show_viewer(analysis_id, output_filename):
             mask_slice,
         )
 
+        angle = st.selectbox(
+            "Rotate Slice (degrees)",
+            [0, 90, 180, 270],
+            key=f"rotate_{analysis_id}",
+        )
+        preview = preview.rotate(-angle, expand=True)
+
         st.image(
             preview,
             caption=f"{plane} view — Slice {slice_index}",
@@ -384,6 +425,12 @@ def show_viewer(analysis_id, output_filename):
             "Foreground voxels:",
             int(np.count_nonzero(seg_array)),
         )
+
+        if st.checkbox("Show 3D View", key=f"three_d_{analysis_id}"):
+            mask_image = sitk.ReadImage(
+                str(RESULTS_DIR / Path(output_filename).name)
+            )
+            show_3d(seg_array, mask_image.GetSpacing())
 
     except Exception as error:
         st.warning(
