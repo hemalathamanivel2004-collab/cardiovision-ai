@@ -1,4 +1,3 @@
-
 import os
 import io
 import csv
@@ -42,7 +41,7 @@ st.markdown("""
 
 /* Main content spacing */
 .block-container {
-    padding-top: 2rem;
+    padding-top: 4rem;
     padding-bottom: 2rem;
     max-width: 1450px;
 }
@@ -54,6 +53,35 @@ st.markdown("""
 
 [data-testid="stSidebar"] * {
     color: #ffffff !important;
+}
+
+/* Sidebar disclaimer: keep the text readable */
+[data-testid="stSidebar"] [data-testid="stAlert"] * {
+    color: #5c4400 !important;
+}
+
+/* Sidebar menu */
+[data-testid="stSidebar"] .stButton button {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 0.7rem 1rem;
+    justify-content: flex-start;
+}
+
+[data-testid="stSidebar"] .stButton button > div {
+    justify-content: flex-start;
+}
+
+[data-testid="stSidebar"] .stButton button:hover {
+    background: rgba(255, 255, 255, 0.16);
+    transform: translateX(3px);
+}
+
+[data-testid="stSidebar"] .stButton button[kind="primary"] {
+    background: linear-gradient(90deg, #e0365a, #b9234a);
+    border-color: transparent;
+    box-shadow: 0 4px 14px rgba(224, 54, 90, 0.4);
 }
 
 /* Main headings */
@@ -307,17 +335,35 @@ def load_viewer_arrays(analysis_id, output_filename):
 st.sidebar.title("💗 CardioVision AI")
 st.sidebar.caption("AI-powered coronary CT analysis")
 
-page = st.sidebar.radio(
-    "Navigation",
-    [
-        "Dashboard",
-        "Patients",
-        "AI Analysis",
-        "Analysis History",
-        "Reports",
-        "About",
-    ],
-)
+PAGES = {
+    "Dashboard": ":material/dashboard:",
+    "Patients": ":material/group:",
+    "AI Analysis": ":material/cardiology:",
+    "Analysis History": ":material/history:",
+    "Reports": ":material/bar_chart:",
+    "About": ":material/info:",
+}
+
+if "page" not in st.session_state:
+    st.session_state.page = "Dashboard"
+
+
+def open_page(name):
+    st.session_state.page = name
+
+
+for name, icon in PAGES.items():
+    st.sidebar.button(
+        name,
+        key=f"nav_{name}",
+        icon=icon,
+        type="primary" if st.session_state.page == name else "secondary",
+        width="stretch",
+        on_click=open_page,
+        args=(name,),
+    )
+
+page = st.session_state.page
 
 st.sidebar.divider()
 
